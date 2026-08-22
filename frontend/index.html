@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AURA Trend & Opportunity Scout</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #1f2933; background: #f6f7f4; }
+    body { max-width: 960px; margin: 0 auto; padding: 32px 20px 80px; line-height: 1.55; }
+    header { margin-bottom: 32px; }
+    h1 { margin-bottom: 4px; }
+    form, .progress, .opportunity { background: white; border: 1px solid #d8ddd5; padding: 24px; margin: 20px 0; }
+    label { display: block; margin: 14px 0; font-weight: 600; }
+    input, textarea, select { box-sizing: border-box; display: block; width: 100%; margin-top: 6px; padding: 10px; border: 1px solid #aeb7aa; font: inherit; }
+    textarea { min-height: 110px; resize: vertical; }
+    .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+    button { padding: 11px 18px; border: 0; background: #243126; color: white; font: inherit; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .55; cursor: wait; }
+    .progress-line { padding: 5px 0; border-bottom: 1px solid #edf0eb; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 14px; }
+    .error { color: #9b2c2c; background: #fff0f0; border: 1px solid #e8b4b4; padding: 14px; }
+    .summary { color: #536059; }
+    .score { font-size: 28px; font-weight: 750; }
+    .evidence li, .directions li { margin-bottom: 14px; }
+    .attributes { color: #536059; font-size: 14px; }
+    a { color: #175f45; overflow-wrap: anywhere; }
+    [hidden] { display: none !important; }
+    @media (max-width: 640px) { .fields { grid-template-columns: 1fr; } body { padding: 20px 14px 60px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AURA Trend & Opportunity Scout</h1>
+    <p>Evidence-first research across search trends, social attention, and marketplace presence.</p>
+  </header>
+  <form id="research-form">
+    <label>Creative exploration<textarea name="exploration" minlength="3" maxlength="500" required>I want to explore cat artwork.</textarea></label>
+    <div class="fields">
+      <label>Category (optional)<input name="category" placeholder="wall art"></label>
+      <label>Target market (optional)<input name="target_market" placeholder="United States"></label>
+      <label>Number of opportunities<input name="opportunity_count" type="number" min="1" max="10" value="3"></label>
+      <label>Research depth<select name="research_depth"><option value="quick">Quick</option><option value="standard" selected>Standard</option><option value="deep">Deep</option></select></label>
+    </div>
+    <button id="submit-button" type="submit">Scout opportunities</button>
+  </form>
+  <p id="error" class="error" hidden></p>
+  <section id="progress" class="progress" hidden><h2>Research progress</h2><div id="progress-lines"></div></section>
+  <section id="results" hidden><h2>Evidence-backed opportunities</h2><p id="result-summary" class="summary"></p><div id="opportunities"></div></section>
+  <script>
+    const form=document.getElementById('research-form'),submitButton=document.getElementById('submit-button'),errorBox=document.getElementById('error'),progress=document.getElementById('progress'),progressLines=document.getElementById('progress-lines'),results=document.getElementById('results'),summary=document.getElementById('result-summary'),opportunities=document.getElementById('opportunities');
+    const eventNames=['research_started','queries_generated','source_started','source_completed','source_failed','signals_collected','signal_extraction_started','signals_normalized','clustering_started','clusters_identified','trends_corroborated','opportunities_scored','opportunity_explanation_started','creative_generation_started','research_completed','research_failed'];
+    const escapeHtml=value=>String(value??'').replace(/[&<>'"]/g,character=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[character]));
+    const optional=value=>value.trim()||null;
+    form.addEventListener('submit',async event=>{event.preventDefault();errorBox.hidden=true;progress.hidden=false;results.hidden=true;progressLines.replaceChildren();opportunities.replaceChildren();submitButton.disabled=true;const data=new FormData(form);const payload={exploration:data.get('exploration'),category:optional(data.get('category')),target_market:optional(data.get('target_market')),opportunity_count:Number(data.get('opportunity_count')),research_depth:data.get('research_depth')};try{const response=await fetch('/api/v1/research/runs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const created=await response.json();if(!response.ok)throw new Error(created.error?.message||'Research could not be started.');streamRun(created.run_id)}catch(error){showError(error.message);submitButton.disabled=false}});
+    function streamRun(runId){const stream=new EventSource(`/api/v1/research/runs/${runId}/events`);eventNames.forEach(name=>stream.addEventListener(name,async event=>{const item=JSON.parse(event.data),line=document.createElement('div');line.className='progress-line';line.textContent=`${new Date(item.timestamp).toLocaleTimeString()} — ${item.message}`;progressLines.appendChild(line);if(name==='research_completed'){stream.close();await loadResult(runId)}if(name==='research_failed'){stream.close();showError(item.message);submitButton.disabled=false}}));stream.onerror=()=>{if(stream.readyState===EventSource.CLOSED)return;showError('The progress stream was interrupted. The run may still be available through the API.');submitButton.disabled=false}}
+    async function loadResult(runId){try{const response=await fetch(`/api/v1/research/runs/${runId}/result`),result=await response.json();if(!response.ok)throw new Error(result.detail||'The final result could not be loaded.');renderResult(result)}catch(error){showError(error.message)}finally{submitButton.disabled=false}}
+      function renderResult(result){results.hidden=false;const warning=result.summary?.warning?` ${result.summary.warning}`:'';summary.textContent=`${result.summary?.signals||0} signals analyzed; ${result.opportunities.length} opportunities returned. Run status: ${result.status}.${warning}`;opportunities.innerHTML=result.opportunities.map((opportunity,index)=>{const scores=opportunity.scores;const attributes=Object.entries(opportunity.recurring_attributes).filter(([,values])=>values.length).map(([name,values])=>`<strong>${escapeHtml(name)}:</strong> ${values.map(escapeHtml).join(', ')}`).join(' · ');const evidence=opportunity.evidence.map(item=>`<li><strong>${escapeHtml(item.source_name)}</strong> — <a href="${escapeHtml(item.url)}" target="_blank" rel="noreferrer">${escapeHtml(item.title||item.url)}</a><br>Collected: ${escapeHtml(item.fetched_at||'not supplied')}<br>Extracted: ${escapeHtml(item.attributes?JSON.stringify(item.attributes):'not supplied')}<br>${escapeHtml(item.contribution)}</li>`).join('');const directions=opportunity.creative_directions.map(item=>`<li><strong>${escapeHtml(item.title)}</strong><br>${escapeHtml(item.concept)}<br><em>Different because:</em> ${escapeHtml(item.differentiation)}</li>`).join('');return `<article class="opportunity"><h3>Opportunity ${index+1}: ${escapeHtml(opportunity.title)}</h3><p class="score">${scores.overall_opportunity.toFixed(1)} / 10</p><p><strong>Confidence:</strong> ${Math.round(scores.confidence*100)}%</p><h4>Score breakdown</h4><ul><li>Trend strength: ${scores.trend_strength.toFixed(1)}</li><li>Cross-source support: ${scores.cross_source_support.toFixed(1)}</li><li>Commercial potential: ${scores.commercial_potential.toFixed(1)}</li><li>Originality potential: ${scores.originality_potential.toFixed(1)}</li></ul><h4>Why it matters</h4><p>${escapeHtml(opportunity.why_interesting)}</p><p>${escapeHtml(opportunity.what_is_happening)}</p><p><strong>Commercial reasoning:</strong> ${escapeHtml(opportunity.commercial_reasoning)}</p><p><strong>Explore next:</strong> ${escapeHtml(opportunity.what_to_explore_next)}</p><p class="attributes">${attributes}</p><h4>Supporting signals</h4><ul class="evidence">${evidence}</ul><h4>Three original creative directions</h4><ol class="directions">${directions}</ol></article>`}).join('')}
+    function showError(message){errorBox.textContent=message;errorBox.hidden=false}
+  </script>
+</body>
+</html>
