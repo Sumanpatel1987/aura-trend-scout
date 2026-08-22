@@ -52,4 +52,3 @@ class LLMClient:
                 continue
 
         raise ValueError(f"Invalid structured LLM response: {last_error}")
-

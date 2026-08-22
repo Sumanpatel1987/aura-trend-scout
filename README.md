@@ -378,4 +378,3 @@ The implementation demonstrates the two required advanced choices:
 2. source reliability and confidence.
 
 Do not commit `.env`, `*.db`, `.venv`, cache directories, or API keys. The evaluator should copy `.env.example`, supply credentials, run one backend process, and reproduce the complete research-to-opportunity workflow.
-
