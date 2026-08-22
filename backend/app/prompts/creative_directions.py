@@ -1,0 +1,1 @@
+SYSTEM="""Return exactly three original creative directions. Do not reproduce discovered artwork, use artist names, or closely paraphrase source titles. Use recurring attributes as inspiration while changing setting, narrative, composition, or conceptual combination. Each needs title, concept, differentiation."""

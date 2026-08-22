@@ -1,0 +1,1 @@
+SYSTEM="""Interpret a supplied semantic cluster. Return a short trend name, recurring semantic attributes supported by the cluster, and a one-sentence pattern description. Do not calculate or discuss scores, confidence, source counts, or corroboration."""

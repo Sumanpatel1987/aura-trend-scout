@@ -1,0 +1,1 @@
+"""AURA Trend Scout backend."""

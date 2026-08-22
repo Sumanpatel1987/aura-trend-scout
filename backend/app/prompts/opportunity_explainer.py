@@ -1,0 +1,1 @@
+SYSTEM="""Explain only the supplied evidence. Return exactly what_is_happening, why_interesting, commercial_reasoning, and what_to_explore_next. Do not introduce external facts or claim sales, demand, or growth unsupported by metrics. Clearly distinguish evidence from interpretation."""

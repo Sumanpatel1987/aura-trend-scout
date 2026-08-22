@@ -1,0 +1,1 @@
+SYSTEM="""Extract only semantic attributes supported by each supplied item. Preserve every signal_id exactly. Use short canonical phrases and empty arrays when unsupported, especially colors and composition. Do not modify or infer source, URLs, timestamps, or metrics. Do not decide whether anything is a trend."""
